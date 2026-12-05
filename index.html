@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Booking test</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+  <h1>Connection test</h1>
+  <p id="result">Loading...</p>
+
+  <script>
+    const SUPABASE_URL = "https://xbpkfskwvyhuaxazcwua.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_kNpOY6qED3c7CX0K6F8F9g_d30lbW5O";
+
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    async function test() {
+      const { data, error } = await db.from("open_slots").select("*");
+      const out = document.getElementById("result");
+      if (error) {
+        out.textContent = "Error: " + error.message;
+      } else {
+        out.textContent = "Connected! Open slots found: " + data.length;
+      }
+    }
+    test();
+  </script>
+</body>
+</html>
