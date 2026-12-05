@@ -31,16 +31,16 @@
         </div>
         <div class="grid" id="grid"></div>
         <div class="legend">
-          <span><span class="dot free"></span>Free</span>
-          <span><span class="dot booked"></span>Has bookings</span>
-          <span><span class="dot blocked"></span>Unavailable</span>
+          <span><span class="dot free"></span>თავისფალია</span>
+          <span><span class="dot booked"></span>დაჯავშნილია</span>
+          <span><span class="dot blocked"></span>არ სცალია</span>
         </div>
       </div>
       <div class="right">
-        <h2><span class="spark">✦</span> Available Slots <span class="spark">✦</span></h2>
+        <h2><span class="spark">✦</span> Available Days <span class="spark">✦</span></h2>
         <div id="slot-title">Pick a date</div>
         <div id="slots"></div>
-        <button id="signup" disabled>Sign Up ♡</button>
+        <button id="signup" disabled>ჩაწერა</button>
       </div>
     </section>
   </main>
@@ -244,7 +244,7 @@
         }
         return;
       }
-      msg.textContent = "Booked! See you then ♡";
+      msg.textContent = "წარმატებით დაჯავშნე, ლიზაკო გნახავს.";
       nameBox.value = "";
       contactBox.value = "";
       await load();
