@@ -63,11 +63,16 @@
     const SUPABASE_KEY = "sb_publishable_kNpOY6qED3c7CX0K6F8F9g_d30lbW5O";
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    let slotsByDate = {};          // "2027-03-04" -> [ {id, time, status} ]
-    let blockedDays = new Set();   // whole days the admin blocked
+    // ---------- settings you can change ----------
+    const HOURS = [10, 11, 12, 13, 14, 15, 16, 17];   // start times, one hour each
+    const DAYS_AHEAD = 14;                            // how far ahead people can book
+    const OPEN_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];      // 0 = Sunday ... 6 = Saturday
+
+    let bookedSlots = new Set();    // "2026-12-08|14:00"
+    let blockedSlots = new Set();   // single times the admin blocked
+    let blockedDays = new Set();    // whole days the admin blocked
     let selectedDate = null;
-    let selectedSlot = null;
-    let firstLoad = true;
+    let selectedTime = null;
 
     const now = new Date();
     let viewYear = now.getFullYear();
@@ -76,44 +81,48 @@
     const pad = n => String(n).padStart(2, "0");
     const makeKey = (y, m, d) => y + "-" + pad(m + 1) + "-" + pad(d);
     const todayKey = makeKey(now.getFullYear(), now.getMonth(), now.getDate());
+    const last = new Date(now.getFullYear(), now.getMonth(), now.getDate() + DAYS_AHEAD);
+    const lastKey = makeKey(last.getFullYear(), last.getMonth(), last.getDate());
 
     async function load() {
-      const [slotsRes, daysRes] = await Promise.all([
-        db.from("calendar_slots").select("*").order("slot_date").order("slot_time"),
+      const [booked, blocked, days] = await Promise.all([
+        db.from("booked_slots").select("*"),
+        db.from("blocked_slots").select("*"),
         db.from("blocked_days").select("day")
       ]);
-      if (slotsRes.error || daysRes.error) {
-        document.getElementById("slot-title").textContent =
-          "Error: " + (slotsRes.error || daysRes.error).message;
+      const err = booked.error || blocked.error || days.error;
+      if (err) {
+        document.getElementById("slot-title").textContent = "Error: " + err.message;
         return;
       }
-      slotsByDate = {};
-      slotsRes.data.forEach(s => {
-        if (s.slot_date < todayKey) return;   // hide the past
-        if (!slotsByDate[s.slot_date]) slotsByDate[s.slot_date] = [];
-        slotsByDate[s.slot_date].push({ id: s.id, time: s.slot_time.slice(0, 5), status: s.status });
-      });
-      blockedDays = new Set(daysRes.data.map(d => d.day));
-
-      if (firstLoad) {   // open on the month of the earliest upcoming slot
-        firstLoad = false;
-        const dates = Object.keys(slotsByDate).sort();
-        if (dates.length) {
-          const [y, m] = dates[0].split("-").map(Number);
-          viewYear = y;
-          viewMonth = m - 1;
-        }
-      }
-      if (selectedDate && !slotsByDate[selectedDate]) selectedDate = null;
-      selectedSlot = null;
+      bookedSlots = new Set(booked.data.map(x => x.slot_date + "|" + x.slot_time.slice(0, 5)));
+      blockedSlots = new Set(blocked.data.map(x => x.slot_date + "|" + x.slot_time.slice(0, 5)));
+      blockedDays = new Set(days.data.map(x => x.day));
+      selectedTime = null;
       renderCalendar();
       renderSlots();
     }
 
-    // blocked = purple, booked = red, free = normal, none = nothing opened
+    // the page makes the slots itself: every hour of every day, unless blocked or booked
+    function getSlots(k) {
+      if (k < todayKey || k > lastKey) return null;
+      const [y, m, d] = k.split("-").map(Number);
+      if (!OPEN_WEEKDAYS.includes(new Date(y, m - 1, d).getDay())) return null;
+      const list = [];
+      HOURS.forEach(h => {
+        if (k === todayKey && h <= now.getHours()) return;   // already passed today
+        const time = pad(h) + ":00";
+        let status = "free";
+        if (blockedDays.has(k) || blockedSlots.has(k + "|" + time)) status = "blocked";
+        else if (bookedSlots.has(k + "|" + time)) status = "booked";
+        list.push({ time: time, status: status });
+      });
+      return list.length ? list : null;
+    }
+
+    // blocked = purple, has a booking = red, free = normal, out of range = faded
     function dayState(k) {
-      if (blockedDays.has(k)) return "blocked";
-      const list = slotsByDate[k];
+      const list = getSlots(k);
       if (!list) return "none";
       if (list.every(s => s.status === "blocked")) return "blocked";
       if (list.some(s => s.status === "booked")) return "booked";
@@ -165,7 +174,7 @@
 
     function selectDate(k) {
       selectedDate = k;
-      selectedSlot = null;
+      selectedTime = null;
       renderCalendar();
       renderSlots();
     }
@@ -184,19 +193,19 @@
       title.textContent = new Date(y, m - 1, d)
         .toLocaleDateString("en-US", { weekday: "short", month: "long", day: "numeric" });
 
-      slotsByDate[selectedDate].forEach(s => {
+      (getSlots(selectedDate) || []).forEach(s => {
         const btn = document.createElement("button");
         btn.className = "slot " + s.status;
         btn.textContent = s.time;
         if (s.status === "free") {
-          if (s.id === selectedSlot) btn.classList.add("selected");
-          btn.onclick = () => { selectedSlot = s.id; renderSlots(); };
+          if (s.time === selectedTime) btn.classList.add("selected");
+          btn.onclick = () => { selectedTime = s.time; renderSlots(); };
         } else {
           btn.disabled = true;
         }
         box.appendChild(btn);
       });
-      signup.disabled = (selectedSlot === null);
+      signup.disabled = (selectedTime === null);
     }
 
     // ---------- booking popup ----------
@@ -204,8 +213,7 @@
     const msg = document.getElementById("b-msg");
 
     document.getElementById("signup").onclick = () => {
-      const s = slotsByDate[selectedDate].find(x => x.id === selectedSlot);
-      document.getElementById("modal-when").textContent = selectedDate + " at " + s.time;
+      document.getElementById("modal-when").textContent = selectedDate + " at " + selectedTime;
       msg.textContent = "";
       modal.classList.remove("hidden");
       document.getElementById("b-name").focus();
@@ -222,12 +230,14 @@
       if (!name || !contact) { msg.textContent = "Please fill in both fields."; return; }
 
       sendBtn.disabled = true;
-      const { error } = await db.from("bookings").insert({ slot_id: selectedSlot, name: name, contact: contact });
+      const { error } = await db.from("bookings").insert({
+        slot_date: selectedDate, slot_time: selectedTime, name: name, contact: contact
+      });
       sendBtn.disabled = false;
 
       if (error) {
         if (error.code === "23505" || error.code === "42501") {
-          msg.textContent = "Sorry, this slot was just taken. Pick another one.";
+          msg.textContent = "Sorry, this time was just taken. Pick another one.";
           await load();
         } else {
           msg.textContent = "Error: " + error.message;
