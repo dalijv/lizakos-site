@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Admin</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+  <h1>Admin</h1>
+
+  <div id="login-box">
+    <input id="email" type="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Password">
+    <button onclick="login()">Log in</button>
+    <p id="login-msg"></p>
+  </div>
+
+  <div id="admin-box" style="display:none">
+    <button onclick="logout()">Log out</button>
+    <h2>Open a slot</h2>
+    <input id="slot-date" type="date">
+    <input id="slot-time" type="time">
+    <button onclick="addSlot()">Add slot</button>
+    <p id="add-msg"></p>
+    <h2>Slots</h2>
+    <ul id="slot-list"></ul>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://xbpkfskwvyhuaxazcwua.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_kNpOY6qED3c7CX0K6F8F9g_d30lbW5O";
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    async function login() {
+      const { error } = await db.auth.signInWithPassword({
+        email: document.getElementById("email").value,
+        password: document.getElementById("password").value
+      });
+      if (error) {
+        document.getElementById("login-msg").textContent = "Error: " + error.message;
+      } else {
+        showAdmin();
+      }
+    }
+
+    async function logout() {
+      await db.auth.signOut();
+      location.reload();
+    }
+
+    function showAdmin() {
+      document.getElementById("login-box").style.display = "none";
+      document.getElementById("admin-box").style.display = "block";
+      loadSlots();
+    }
+
+    async function addSlot() {
+      const date = document.getElementById("slot-date").value;
+      const time = document.getElementById("slot-time").value;
+      const msg = document.getElementById("add-msg");
+      if (!date || !time) { msg.textContent = "Pick a date and time."; return; }
+      const { error } = await db.from("availability").insert({ slot_date: date, slot_time: time });
+      msg.textContent = error ? "Error: " + error.message : "Slot added!";
+      loadSlots();
+    }
+
+    async function deleteSlot(id) {
+      await db.from("availability").delete().eq("id", id);
+      loadSlots();
+    }
+
+    async function loadSlots() {
+      const { data, error } = await db
+        .from("availability")
+        .select("id, slot_date, slot_time, bookings(name, contact)")
+        .order("slot_date")
+        .order("slot_time");
+      const list = document.getElementById("slot-list");
+      list.innerHTML = "";
+      if (error) { list.textContent = "Error: " + error.message; return; }
+      data.forEach(s => {
+        const b = Array.isArray(s.bookings) ? s.bookings[0] : s.bookings;
+        const li = document.createElement("li");
+        li.textContent = s.slot_date + " " + s.slot_time.slice(0, 5) +
+          (b ? " - BOOKED by " + b.name + " (" + b.contact + ")" : " - free") + " ";
+        const btn = document.createElement("button");
+        btn.textContent = "Delete";
+        btn.onclick = () => deleteSlot(s.id);
+        li.appendChild(btn);
+        list.appendChild(li);
+      });
+    }
+
+    db.auth.getSession().then(({ data }) => {
+      if (data.session) showAdmin();
+    });
+  </script>
+</body>
+</html>
