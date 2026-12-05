@@ -1,30 +1,249 @@
 <!DOCTYPE html>
-<html>
+<html lang="ka">
 <head>
   <meta charset="UTF-8">
-  <title>Booking test</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ჩაეწერე ლიზაკოსთან</title>
+  <link href="https://fonts.googleapis.com/css2?family=Almendra:wght@400;700&family=Noto+Serif+Georgian:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
 </head>
 <body>
-  <h1>Connection test</h1>
-  <p id="result">Loading...</p>
+  <header class="top">
+    <img class="cat cat-left" src="cat-orange.png" alt="" onerror="this.style.display='none'">
+    <nav>
+      <a href="index.html" class="active">ჩაწერა</a>
+      <span class="spark">✦</span>
+      <a href="announcements.html">განცხადებები</a>
+    </nav>
+    <img class="cat cat-right" src="cat-black.png" alt="" onerror="this.style.display='none'">
+  </header>
+
+  <main>
+    <h1><span class="spark">✦</span> ჩაეწერე ლიზაკოსთან <span class="spark">✦</span></h1>
+
+    <section class="card">
+      <div class="left">
+        <div class="month-bar">
+          <button onclick="changeMonth(-1)">&lsaquo;</button>
+          <span id="month-name"></span>
+          <button onclick="changeMonth(1)">&rsaquo;</button>
+        </div>
+        <div class="grid" id="grid"></div>
+        <div class="legend">
+          <span><span class="dot free"></span>Free</span>
+          <span><span class="dot booked"></span>Has bookings</span>
+          <span><span class="dot blocked"></span>Unavailable</span>
+        </div>
+      </div>
+      <div class="right">
+        <h2><span class="spark">✦</span> Available Slots <span class="spark">✦</span></h2>
+        <div id="slot-title">Pick a date</div>
+        <div id="slots"></div>
+        <button id="signup" disabled>Sign Up ♡</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="modal" class="modal hidden">
+    <div class="modal-card">
+      <h3>Book <span id="modal-when"></span></h3>
+      <label for="b-name">Your name</label>
+      <input id="b-name" maxlength="60" autocomplete="name">
+      <label for="b-contact">Contact (phone or Instagram)</label>
+      <input id="b-contact" maxlength="80">
+      <p id="b-msg"></p>
+      <button class="btn" id="b-send">Book</button>
+      <button class="btn ghost" id="b-cancel">Cancel</button>
+    </div>
+  </div>
 
   <script>
     const SUPABASE_URL = "https://xbpkfskwvyhuaxazcwua.supabase.co";
     const SUPABASE_KEY = "sb_publishable_kNpOY6qED3c7CX0K6F8F9g_d30lbW5O";
-
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    async function test() {
-      const { data, error } = await db.from("open_slots").select("*");
-      const out = document.getElementById("result");
-      if (error) {
-        out.textContent = "Error: " + error.message;
-      } else {
-        out.textContent = "Connected! Open slots found: " + data.length;
+    let slotsByDate = {};          // "2027-03-04" -> [ {id, time, status} ]
+    let blockedDays = new Set();   // whole days the admin blocked
+    let selectedDate = null;
+    let selectedSlot = null;
+    let firstLoad = true;
+
+    const now = new Date();
+    let viewYear = now.getFullYear();
+    let viewMonth = now.getMonth();   // 0 = January
+
+    const pad = n => String(n).padStart(2, "0");
+    const makeKey = (y, m, d) => y + "-" + pad(m + 1) + "-" + pad(d);
+    const todayKey = makeKey(now.getFullYear(), now.getMonth(), now.getDate());
+
+    async function load() {
+      const [slotsRes, daysRes] = await Promise.all([
+        db.from("calendar_slots").select("*").order("slot_date").order("slot_time"),
+        db.from("blocked_days").select("day")
+      ]);
+      if (slotsRes.error || daysRes.error) {
+        document.getElementById("slot-title").textContent =
+          "Error: " + (slotsRes.error || daysRes.error).message;
+        return;
+      }
+      slotsByDate = {};
+      slotsRes.data.forEach(s => {
+        if (s.slot_date < todayKey) return;   // hide the past
+        if (!slotsByDate[s.slot_date]) slotsByDate[s.slot_date] = [];
+        slotsByDate[s.slot_date].push({ id: s.id, time: s.slot_time.slice(0, 5), status: s.status });
+      });
+      blockedDays = new Set(daysRes.data.map(d => d.day));
+
+      if (firstLoad) {   // open on the month of the earliest upcoming slot
+        firstLoad = false;
+        const dates = Object.keys(slotsByDate).sort();
+        if (dates.length) {
+          const [y, m] = dates[0].split("-").map(Number);
+          viewYear = y;
+          viewMonth = m - 1;
+        }
+      }
+      if (selectedDate && !slotsByDate[selectedDate]) selectedDate = null;
+      selectedSlot = null;
+      renderCalendar();
+      renderSlots();
+    }
+
+    // blocked = purple, booked = red, free = normal, none = nothing opened
+    function dayState(k) {
+      if (blockedDays.has(k)) return "blocked";
+      const list = slotsByDate[k];
+      if (!list) return "none";
+      if (list.every(s => s.status === "blocked")) return "blocked";
+      if (list.some(s => s.status === "booked")) return "booked";
+      return "free";
+    }
+
+    function changeMonth(delta) {
+      const d = new Date(viewYear, viewMonth + delta, 1);
+      viewYear = d.getFullYear();
+      viewMonth = d.getMonth();
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const first = new Date(viewYear, viewMonth, 1);
+      document.getElementById("month-name").textContent =
+        first.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+      const grid = document.getElementById("grid");
+      grid.innerHTML = "";
+      ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach(name => {
+        const div = document.createElement("div");
+        div.className = "dow";
+        div.textContent = name;
+        grid.appendChild(div);
+      });
+
+      const offset = (first.getDay() + 6) % 7;   // Monday first
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const total = Math.ceil((offset + daysInMonth) / 7) * 7;
+
+      for (let i = 0; i < total; i++) {
+        const d = new Date(viewYear, viewMonth, 1 - offset + i);
+        const inMonth = d.getMonth() === viewMonth;
+        const k = makeKey(d.getFullYear(), d.getMonth(), d.getDate());
+        const state = inMonth ? dayState(k) : "none";
+        const btn = document.createElement("button");
+        btn.className = "day " + state + (inMonth ? "" : " other");
+        btn.textContent = d.getDate();
+        if (state === "free" || state === "booked") {
+          if (k === selectedDate) btn.classList.add("selected");
+          btn.onclick = () => selectDate(k);
+        } else {
+          btn.disabled = true;
+        }
+        grid.appendChild(btn);
       }
     }
-    test();
+
+    function selectDate(k) {
+      selectedDate = k;
+      selectedSlot = null;
+      renderCalendar();
+      renderSlots();
+    }
+
+    function renderSlots() {
+      const title = document.getElementById("slot-title");
+      const box = document.getElementById("slots");
+      const signup = document.getElementById("signup");
+      box.innerHTML = "";
+      if (!selectedDate) {
+        title.textContent = "Pick a date";
+        signup.disabled = true;
+        return;
+      }
+      const [y, m, d] = selectedDate.split("-").map(Number);
+      title.textContent = new Date(y, m - 1, d)
+        .toLocaleDateString("en-US", { weekday: "short", month: "long", day: "numeric" });
+
+      slotsByDate[selectedDate].forEach(s => {
+        const btn = document.createElement("button");
+        btn.className = "slot " + s.status;
+        btn.textContent = s.time;
+        if (s.status === "free") {
+          if (s.id === selectedSlot) btn.classList.add("selected");
+          btn.onclick = () => { selectedSlot = s.id; renderSlots(); };
+        } else {
+          btn.disabled = true;
+        }
+        box.appendChild(btn);
+      });
+      signup.disabled = (selectedSlot === null);
+    }
+
+    // ---------- booking popup ----------
+    const modal = document.getElementById("modal");
+    const msg = document.getElementById("b-msg");
+
+    document.getElementById("signup").onclick = () => {
+      const s = slotsByDate[selectedDate].find(x => x.id === selectedSlot);
+      document.getElementById("modal-when").textContent = selectedDate + " at " + s.time;
+      msg.textContent = "";
+      modal.classList.remove("hidden");
+      document.getElementById("b-name").focus();
+    };
+    document.getElementById("b-cancel").onclick = () => modal.classList.add("hidden");
+    modal.onclick = e => { if (e.target === modal) modal.classList.add("hidden"); };
+
+    document.getElementById("b-send").onclick = async () => {
+      const nameBox = document.getElementById("b-name");
+      const contactBox = document.getElementById("b-contact");
+      const sendBtn = document.getElementById("b-send");
+      const name = nameBox.value.trim();
+      const contact = contactBox.value.trim();
+      if (!name || !contact) { msg.textContent = "Please fill in both fields."; return; }
+
+      sendBtn.disabled = true;
+      const { error } = await db.from("bookings").insert({ slot_id: selectedSlot, name: name, contact: contact });
+      sendBtn.disabled = false;
+
+      if (error) {
+        if (error.code === "23505" || error.code === "42501") {
+          msg.textContent = "Sorry, this slot was just taken. Pick another one.";
+          await load();
+        } else {
+          msg.textContent = "Error: " + error.message;
+        }
+        return;
+      }
+      msg.textContent = "Booked! See you then ♡";
+      nameBox.value = "";
+      contactBox.value = "";
+      await load();
+      setTimeout(() => modal.classList.add("hidden"), 1800);
+    };
+
+    renderCalendar();
+    renderSlots();
+    load();
   </script>
 </body>
 </html>
