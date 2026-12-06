@@ -1,29 +1,200 @@
 <!DOCTYPE html>
-<html>
+<html lang="ka">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Almendra:wght@400;700&family=Noto+Serif+Georgian:wght@400;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-height: 100vh; background: #e8a48a url("admin-background.png") center / cover fixed;
+           font-family: 'Almendra', 'Noto Serif Georgian', serif; color: #4a1f3d; font-size: 17px; }
+
+    /* header + tabs */
+    .top { position: relative; height: 120px; background: #7b1d5b; overflow: hidden; }
+    .cat { position: absolute; height: 110px; }
+    .cat-left { left: 8%; top: 8px; }
+    .cat-right { right: 6%; bottom: 0; }
+    .tabs { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; max-width: 1300px; margin: 14px auto 0; padding: 0 20px; }
+    .tab { padding: 10px 26px; border-radius: 30px; border: 2px solid #f4c8d8; background: #fbe9cf; color: #7b1d5b;
+           font: inherit; font-size: 20px; cursor: pointer; }
+    .tab.active { background: #a82f6b; color: #fde8c8; border-color: #a82f6b; }
+    .out { margin-left: auto; }
+
+    /* panels */
+    .layout { display: grid; grid-template-columns: 1.6fr 1fr; gap: 22px; max-width: 1300px; margin: 16px auto 40px; padding: 0 20px; align-items: start; }
+    .side { display: flex; flex-direction: column; gap: 22px; }
+    .panel { background: linear-gradient(180deg, #fdeccb, #f9dcae); border: 2px solid #e2a974; border-radius: 28px; padding: 22px 26px;
+             box-shadow: inset 0 0 0 4px rgba(255, 248, 230, .55), 0 6px 16px rgba(90, 20, 60, .22); }
+    .title { font-family: 'Noto Serif Georgian', serif; font-weight: 700; color: #5a1442; font-size: clamp(22px, 3vw, 32px); margin: 0; }
+    .sub { margin: 4px 0 14px; font-size: 15px; }
+
+    /* buttons + inputs */
+    .btn { padding: 9px 18px; border-radius: 30px; border: 2px solid #a82f6b; background: #a82f6b; color: #fde8c8;
+           font: inherit; font-size: 16px; cursor: pointer; }
+    .btn.alt { background: #fff3da; color: #5a1442; border-color: #e2b27a; }
+    .btn.big { display: block; margin: 16px auto 0; padding: 12px 34px; font-size: 20px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    label { display: block; font-size: 15px; margin-bottom: 4px; }
+    input, select, textarea { width: 100%; padding: 9px; border: 1.5px solid #e2b27a; border-radius: 12px; background: #fff6e3; font: inherit; color: #4a1f3d; }
+    textarea { min-height: 110px; resize: vertical; }
+    #msg, #ann-msg, #login-msg { min-height: 22px; margin: 8px 0 0; font-size: 15px; }
+
+    /* week navigation */
+    .weeknav { display: flex; justify-content: center; gap: 12px; margin: 8px 0 14px; }
+    .circle { width: 42px; height: 42px; border-radius: 50%; border: 2px solid #e2b27a; background: #fff3da; font-size: 24px; color: #5a1442; cursor: pointer; }
+    .pill { position: relative; padding: 9px 24px; border: 2px solid #e2b27a; border-radius: 30px; background: #fff3da; cursor: pointer; }
+    #jump { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+
+    /* weekly grid */
+    .gridwrap { overflow-x: auto; }
+    .grid { display: grid; grid-template-columns: 60px repeat(7, minmax(72px, 1fr)); gap: 4px; min-width: 620px; }
+    .dh { text-align: center; background: #f6cdb5; padding: 6px 2px; font-weight: 700; font-size: 15px; line-height: 1.25; }
+    .dh.today { outline: 2px solid #a82f6b; }
+    .tl { font-weight: 700; display: flex; align-items: center; font-size: 15px; }
+    .cell { height: 30px; border: none; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; background: #dce6b0; color: #4a1f3d; }
+    .cell.blocked { background: #f4a4a4; }
+    .cell.booked { background: #dba6e8; font-weight: 700; }
+    .cell.past { opacity: .45; cursor: default; }
+    .legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; font-size: 15px; }
+    .sw { display: inline-block; width: 26px; height: 16px; border-radius: 5px; vertical-align: -3px; margin-right: 6px; }
+
+    /* block time + bookings */
+    .form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .upwrap { max-height: 340px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th { background: #f6cdb5; text-align: left; padding: 8px; font-size: 15px; }
+    td { padding: 9px 8px; border-bottom: 1px solid #ead2a8; font-size: 15px; }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover { background: rgba(255, 255, 255, .45); }
+    small { opacity: .8; }
+    .empty { text-align: center; padding: 16px; cursor: default; }
+
+    /* announcements */
+    .ann { border-bottom: 1px solid #ead2a8; padding: 12px 0; }
+    .ann h4 { margin: 0 0 2px; font-family: 'Noto Serif Georgian', serif; font-size: 18px; }
+    .ann p { white-space: pre-wrap; margin: 8px 0 10px; }
+
+    /* login + popup */
+    .login { max-width: 380px; margin: 40px auto; }
+    .modal { position: fixed; inset: 0; background: rgba(60, 15, 50, .55); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+    .modal .panel { width: min(400px, 100%); }
+    .row { display: flex; gap: 10px; margin-top: 16px; }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .top { height: 90px; } .cat { height: 80px; }
+      .form { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
 <body>
-  <h1>Admin</h1>
+  <header class="top">
+    <img class="cat cat-left" src="cat-orange.png" alt="" onerror="this.style.display='none'">
+    <img class="cat cat-right" src="cat-black.png" alt="" onerror="this.style.display='none'">
+  </header>
 
-  <div id="login-box">
-    <input id="email" type="email" placeholder="Email">
-    <input id="password" type="password" placeholder="Password">
-    <button onclick="login()">Log in</button>
+  <!-- login -->
+  <div id="login-box" class="panel login">
+    <h2 class="title">Admin</h2>
+    <p class="sub">Log in to manage the schedule.</p>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username">
+    <label for="password" style="margin-top:10px">Password</label>
+    <input id="password" type="password" autocomplete="current-password">
+    <button class="btn big" onclick="login()">Log in</button>
     <p id="login-msg"></p>
   </div>
 
-  <div id="admin-box" style="display:none">
-    <button onclick="logout()">Log out</button>
-    <h2>Open a slot</h2>
-    <input id="slot-date" type="date">
-    <input id="slot-time" type="time">
-    <button onclick="addSlot()">Add slot</button>
-    <p id="add-msg"></p>
-    <h2>Slots</h2>
-    <ul id="slot-list"></ul>
+  <div id="app" hidden>
+    <nav class="tabs">
+      <button class="tab active" id="tab-schedule" onclick="showTab('schedule')">Schedule</button>
+      <button class="tab" id="tab-ann" onclick="showTab('ann')">Announcements</button>
+      <button class="btn alt out" onclick="logout()">Log out</button>
+    </nav>
+
+    <!-- schedule tab -->
+    <section id="view-schedule" class="layout">
+      <div class="panel">
+        <h2 class="title">კვირის განრიგი</h2>
+        <p class="sub">Manage your availability. Click a green time to block it, a pink one to free it.</p>
+        <div class="bar">
+          <button class="btn alt" onclick="copyWeek()">Copy This Week</button>
+          <button class="btn" onclick="pasteWeek()">Paste Into This Week</button>
+          <button class="btn alt" onclick="clearWeek()">Clear Week</button>
+          <button class="btn alt" onclick="quickUnavailable()" title="Blocks the whole day picked in Block Time">Quick Unavailable</button>
+        </div>
+        <div class="weeknav">
+          <button class="circle" onclick="shiftWeek(-1)">&lsaquo;</button>
+          <div class="pill" id="week-pill"><span id="week-label"></span><input type="date" id="jump"></div>
+          <button class="circle" onclick="shiftWeek(1)">&rsaquo;</button>
+        </div>
+        <div class="gridwrap"><div class="grid" id="grid"></div></div>
+        <div class="legend">
+          <span><span class="sw" style="background:#dce6b0"></span>Available</span>
+          <span><span class="sw" style="background:#f4a4a4"></span>Unavailable</span>
+          <span><span class="sw" style="background:#dba6e8"></span>Booked</span>
+        </div>
+        <p id="msg"></p>
+      </div>
+
+      <div class="side">
+        <div class="panel">
+          <h2 class="title">დროის დაბლოკვა</h2>
+          <p class="sub">Mark yourself as unavailable. Quick Unavailable blocks the whole date chosen here.</p>
+          <div class="form">
+            <div><label for="blk-date">Date</label><input type="date" id="blk-date"></div>
+            <div><label for="blk-start">Start Time</label><select id="blk-start"></select></div>
+            <div><label for="blk-end">End Time</label><select id="blk-end"></select></div>
+          </div>
+          <button class="btn big" onclick="markUnavailable()">Mark Unavailable</button>
+        </div>
+
+        <div class="panel">
+          <h2 class="title">მომავალი ჩაწერები</h2>
+          <p class="sub">People who booked with you. Click one for details.</p>
+          <div class="upwrap">
+            <table>
+              <thead><tr><th>Name</th><th>Date</th><th>Time</th></tr></thead>
+              <tbody id="upcoming"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- announcements tab -->
+    <section id="view-ann" class="layout" hidden>
+      <div class="panel">
+        <h2 class="title">ახალი განცხადება</h2>
+        <p class="sub">Visitors will see this on the announcements page.</p>
+        <label for="ann-title">Title</label>
+        <input id="ann-title" maxlength="120">
+        <label for="ann-body" style="margin-top:10px">Text</label>
+        <textarea id="ann-body"></textarea>
+        <button class="btn big" onclick="postAnnouncement()">Post</button>
+        <p id="ann-msg"></p>
+      </div>
+      <div class="panel">
+        <h2 class="title">განცხადებები</h2>
+        <div id="ann-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- booking details popup -->
+  <div id="modal" class="modal" hidden>
+    <div class="panel">
+      <h2 class="title" id="m-name"></h2>
+      <p class="sub" id="m-contact"></p>
+      <p id="m-when"></p>
+      <div class="row">
+        <button class="btn" onclick="cancelBooking()">Cancel booking</button>
+        <button class="btn alt" onclick="document.getElementById('modal').hidden = true">Close</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -31,69 +202,293 @@
     const SUPABASE_KEY = "sb_publishable_kNpOY6qED3c7CX0K6F8F9g_d30lbW5O";
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+    const HOURS = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19];   // keep the same as index.html
+
+    // ---------- small helpers ----------
+    const $ = id => document.getElementById(id);
+    const pad = n => String(n).padStart(2, "0");
+    const hh = h => pad(h) + ":00";
+    const keyOf = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    const parseKey = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+    const fmtDay = k => parseKey(k).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    const mondayOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+    const say = text => { $("msg").textContent = text; };
+
+    let weekStart = mondayOf(new Date());
+    let bookings = [];          // {id, slot_date, slot_time, name, contact}
+    let blocked = new Set();    // "2026-12-08|14:00"
+    let copied = null;          // copied week pattern
+    let openBooking = null;
+
+    const bookingAt = (k, t) => bookings.find(b => b.slot_date === k && b.slot_time === t);
+    function weekDays() {
+      return [0, 1, 2, 3, 4, 5, 6].map(i =>
+        new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + i));
+    }
+
+    // ---------- login ----------
     async function login() {
-      const { error } = await db.auth.signInWithPassword({
-        email: document.getElementById("email").value,
-        password: document.getElementById("password").value
+      const { error } = await db.auth.signInWithPassword({ email: $("email").value, password: $("password").value });
+      if (error) { $("login-msg").textContent = "Error: " + error.message; return; }
+      start();
+    }
+    async function logout() { await db.auth.signOut(); location.reload(); }
+    $("password").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+
+    function start() {
+      $("login-box").hidden = true;
+      $("app").hidden = false;
+      setupForm();
+      load();
+      loadAnnouncements();
+    }
+    db.auth.getSession().then(({ data }) => { if (data.session) start(); });
+
+    function showTab(name) {
+      $("view-schedule").hidden = name !== "schedule";
+      $("view-ann").hidden = name !== "ann";
+      $("tab-schedule").classList.toggle("active", name === "schedule");
+      $("tab-ann").classList.toggle("active", name === "ann");
+    }
+
+    // ---------- loading ----------
+    async function load() {
+      const [b, s] = await Promise.all([
+        db.from("bookings").select("*").order("slot_date").order("slot_time"),
+        db.from("blocked_slots").select("*")
+      ]);
+      if (b.error || s.error) { say("Error: " + (b.error || s.error).message); return; }
+      bookings = b.data.map(x => ({ ...x, slot_time: x.slot_time.slice(0, 5) }));
+      blocked = new Set(s.data.map(x => x.slot_date + "|" + x.slot_time.slice(0, 5)));
+      renderWeek();
+      renderUpcoming();
+    }
+
+    // ---------- weekly grid ----------
+    function cellDiv(cls, text) {
+      const d = document.createElement("div");
+      d.className = cls;
+      d.textContent = text;
+      return d;
+    }
+
+    function renderWeek() {
+      const days = weekDays();
+      const short = d => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      $("week-label").textContent = short(days[0]) + " – " + short(days[6]) + ", " + days[6].getFullYear();
+
+      const now = new Date();
+      const todayK = keyOf(now);
+      const grid = $("grid");
+      grid.innerHTML = "";
+      grid.appendChild(cellDiv("tl", ""));
+      days.forEach(d => {
+        const head = document.createElement("div");
+        head.className = "dh" + (keyOf(d) === todayK ? " today" : "");
+        head.innerHTML = d.toLocaleDateString("en-US", { weekday: "short" }) + "<br><small>" + short(d) + "</small>";
+        grid.appendChild(head);
       });
-      if (error) {
-        document.getElementById("login-msg").textContent = "Error: " + error.message;
-      } else {
-        showAdmin();
+
+      HOURS.forEach(hour => {
+        grid.appendChild(cellDiv("tl", hh(hour)));
+        days.forEach(d => {
+          const k = keyOf(d), t = hh(hour);
+          const b = bookingAt(k, t);
+          const isBlocked = blocked.has(k + "|" + t);
+          const past = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hour) < now;
+          const c = document.createElement("button");
+          c.className = "cell " + (b ? "booked" : isBlocked ? "blocked" : "free") + (past && !b ? " past" : "");
+          if (b) { c.textContent = "Booked"; c.title = b.name; c.onclick = () => showBooking(b); }
+          else if (past) { c.disabled = true; }
+          else { c.onclick = () => toggleSlot(k, t, isBlocked); }
+          grid.appendChild(c);
+        });
+      });
+    }
+
+    function shiftWeek(n) {
+      weekStart = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7 * n);
+      renderWeek();
+    }
+    function goToDate(k) { weekStart = mondayOf(parseKey(k)); renderWeek(); }
+
+    $("week-pill").onclick = () => { try { $("jump").showPicker(); } catch (e) { $("jump").focus(); } };
+    $("jump").onchange = () => { if ($("jump").value) goToDate($("jump").value); };
+
+    // click a free cell to block it, a blocked cell to free it
+    async function toggleSlot(k, t, isBlocked) {
+      const { error } = isBlocked
+        ? await db.from("blocked_slots").delete().eq("slot_date", k).eq("slot_time", t)
+        : await db.from("blocked_slots").insert({ slot_date: k, slot_time: t });
+      if (error) { say("Error: " + error.message); return; }
+      say("");
+      await load();
+    }
+
+    // ---------- blocking times ----------
+    function setupForm() {
+      const s = $("blk-start"), e = $("blk-end");
+      s.innerHTML = ""; e.innerHTML = "";
+      HOURS.forEach(h => { s.add(new Option(hh(h), h)); e.add(new Option(hh(h + 1), h + 1)); });
+      s.value = HOURS[0];
+      e.value = HOURS[HOURS.length - 1] + 1;
+      $("blk-date").value = keyOf(new Date());
+    }
+
+    // the hours between from (included) and to (not included), skipping already-booked times
+    function rowsFor(k, from, to) {
+      return HOURS.filter(h => h >= from && h < to && !bookingAt(k, hh(h)))
+                  .map(h => ({ slot_date: k, slot_time: hh(h) }));
+    }
+    async function addBlocks(rows) {
+      if (!rows.length) return true;
+      const { error } = await db.from("blocked_slots")
+        .upsert(rows, { onConflict: "slot_date,slot_time", ignoreDuplicates: true });
+      if (error) { say("Error: " + error.message); return false; }
+      return true;
+    }
+
+    async function markUnavailable() {
+      const k = $("blk-date").value;
+      const from = Number($("blk-start").value), to = Number($("blk-end").value);
+      if (!k) { say("Pick a date."); return; }
+      if (to <= from) { say("End time must be after start time."); return; }
+      if (await addBlocks(rowsFor(k, from, to))) {
+        say("Marked unavailable: " + fmtDay(k) + ", " + hh(from) + " – " + hh(to));
+        goToDate(k);
+        await load();
       }
     }
 
-    async function logout() {
-      await db.auth.signOut();
-      location.reload();
+    async function quickUnavailable() {
+      const k = $("blk-date").value;
+      if (!k) { say("Pick a date in Block Time first."); return; }
+      if (await addBlocks(rowsFor(k, 0, 24))) {
+        say(fmtDay(k) + " is now unavailable.");
+        goToDate(k);
+        await load();
+      }
     }
 
-    function showAdmin() {
-      document.getElementById("login-box").style.display = "none";
-      document.getElementById("admin-box").style.display = "block";
-      loadSlots();
+    // ---------- copy / paste / clear week ----------
+    function copyWeek() {
+      const days = weekDays();
+      copied = [];
+      days.forEach((d, i) => HOURS.forEach(h => {
+        if (blocked.has(keyOf(d) + "|" + hh(h))) copied.push(i + "|" + hh(h));
+      }));
+      say("Copied " + copied.length + " blocked time(s). Go to another week and press Paste.");
     }
 
-    async function addSlot() {
-      const date = document.getElementById("slot-date").value;
-      const time = document.getElementById("slot-time").value;
-      const msg = document.getElementById("add-msg");
-      if (!date || !time) { msg.textContent = "Pick a date and time."; return; }
-      const { error } = await db.from("availability").insert({ slot_date: date, slot_time: time });
-      msg.textContent = error ? "Error: " + error.message : "Slot added!";
-      loadSlots();
+    async function pasteWeek() {
+      if (copied === null) { say("Copy a week first."); return; }
+      if (!confirm("Replace this week's blocked times with the copied ones?")) return;
+      const days = weekDays();
+      const del = await db.from("blocked_slots").delete()
+        .gte("slot_date", keyOf(days[0])).lte("slot_date", keyOf(days[6]));
+      if (del.error) { say("Error: " + del.error.message); return; }
+      const rows = copied
+        .map(c => { const [i, t] = c.split("|"); return { slot_date: keyOf(days[Number(i)]), slot_time: t }; })
+        .filter(r => !bookingAt(r.slot_date, r.slot_time));
+      if (await addBlocks(rows)) say("Pasted.");
+      await load();
     }
 
-    async function deleteSlot(id) {
-      await db.from("availability").delete().eq("id", id);
-      loadSlots();
+    async function clearWeek() {
+      if (!confirm("Remove all blocked times in this week? Bookings stay.")) return;
+      const days = weekDays();
+      const del = await db.from("blocked_slots").delete()
+        .gte("slot_date", keyOf(days[0])).lte("slot_date", keyOf(days[6]));
+      if (del.error) { say("Error: " + del.error.message); return; }
+      say("Week cleared.");
+      await load();
     }
 
-    async function loadSlots() {
-      const { data, error } = await db
-        .from("availability")
-        .select("id, slot_date, slot_time, bookings(name, contact)")
-        .order("slot_date")
-        .order("slot_time");
-      const list = document.getElementById("slot-list");
-      list.innerHTML = "";
-      if (error) { list.textContent = "Error: " + error.message; return; }
-      data.forEach(s => {
-        const b = Array.isArray(s.bookings) ? s.bookings[0] : s.bookings;
-        const li = document.createElement("li");
-        li.textContent = s.slot_date + " " + s.slot_time.slice(0, 5) +
-          (b ? " - BOOKED by " + b.name + " (" + b.contact + ")" : " - free") + " ";
-        const btn = document.createElement("button");
-        btn.textContent = "Delete";
-        btn.onclick = () => deleteSlot(s.id);
-        li.appendChild(btn);
-        list.appendChild(li);
+    // ---------- upcoming bookings + details ----------
+    function renderUpcoming() {
+      const body = $("upcoming");
+      body.innerHTML = "";
+      const today = keyOf(new Date());
+      const list = bookings.filter(b => b.slot_date >= today);
+      if (!list.length) {
+        body.innerHTML = '<tr><td colspan="3" class="empty">No upcoming bookings.</td></tr>';
+        return;
+      }
+      list.forEach(b => {
+        const tr = document.createElement("tr");
+        tr.onclick = () => showBooking(b);
+        const who = document.createElement("td");
+        const strong = document.createElement("strong");
+        strong.textContent = b.name;
+        const small = document.createElement("small");
+        small.textContent = b.contact;
+        who.append(strong, document.createElement("br"), small);
+        const day = document.createElement("td");
+        day.textContent = fmtDay(b.slot_date);
+        const time = document.createElement("td");
+        time.textContent = b.slot_time + " – " + hh(Number(b.slot_time.slice(0, 2)) + 1);
+        tr.append(who, day, time);
+        body.appendChild(tr);
       });
     }
 
-    db.auth.getSession().then(({ data }) => {
-      if (data.session) showAdmin();
-    });
+    function showBooking(b) {
+      openBooking = b;
+      $("m-name").textContent = b.name;
+      $("m-contact").textContent = b.contact;
+      $("m-when").textContent = fmtDay(b.slot_date) + ", " + b.slot_time + " – " + hh(Number(b.slot_time.slice(0, 2)) + 1);
+      $("modal").hidden = false;
+    }
+
+    async function cancelBooking() {
+      if (!confirm("Cancel this booking? The time becomes free again.")) return;
+      const { error } = await db.from("bookings").delete().eq("id", openBooking.id);
+      if (error) { say("Error: " + error.message); return; }
+      $("modal").hidden = true;
+      await load();
+    }
+
+    // ---------- announcements ----------
+    async function loadAnnouncements() {
+      const { data, error } = await db.from("announcements").select("*").order("created_at", { ascending: false });
+      const list = $("ann-list");
+      list.innerHTML = "";
+      if (error) { list.textContent = "Error: " + error.message; return; }
+      if (!data.length) { list.textContent = "No announcements yet."; return; }
+      data.forEach(a => {
+        const box = document.createElement("div");
+        box.className = "ann";
+        const h = document.createElement("h4");
+        h.textContent = a.title;
+        const date = document.createElement("small");
+        date.textContent = new Date(a.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+        const p = document.createElement("p");
+        p.textContent = a.body;
+        const del = document.createElement("button");
+        del.className = "btn alt";
+        del.textContent = "Delete";
+        del.onclick = async () => {
+          if (!confirm("Delete this announcement?")) return;
+          const r = await db.from("announcements").delete().eq("id", a.id);
+          if (r.error) { $("ann-msg").textContent = "Error: " + r.error.message; return; }
+          loadAnnouncements();
+        };
+        box.append(h, date, p, del);
+        list.appendChild(box);
+      });
+    }
+
+    async function postAnnouncement() {
+      const title = $("ann-title").value.trim();
+      const body = $("ann-body").value.trim();
+      if (!title || !body) { $("ann-msg").textContent = "Fill in both fields."; return; }
+      const { error } = await db.from("announcements").insert({ title: title, body: body });
+      if (error) { $("ann-msg").textContent = "Error: " + error.message; return; }
+      $("ann-title").value = "";
+      $("ann-body").value = "";
+      $("ann-msg").textContent = "Posted!";
+      loadAnnouncements();
+    }
   </script>
 </body>
 </html>
