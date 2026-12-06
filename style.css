@@ -82,9 +82,36 @@ h1 { font-family: 'Noto Serif Georgian', serif; color: #fde8b0; text-align: cent
 
 /* ---------- phones ---------- */
 @media (max-width: 700px) {
-  .top { height: 110px; }
-  .cat { height: 80px; }
-  .top nav { gap: 10px; }
-  .card { flex-direction: column; padding: 9% 7%; }
-  .right { border-left: none; padding-left: 0; border-top: 2px solid #5a2150; padding-top: 20px; }
+  /* header */
+  .top { height: 84px; }
+  .cat { height: 62px; }
+  .cat-left { left: 3%; top: 10px; }
+  .cat-right { right: 3%; bottom: 0; }
+  .top nav { gap: 12px; }
+  .top nav a { font-size: 16px; padding: 2px 4px; }
+  .top nav .spark { font-size: 0; width: 1px; height: 32px; background: #e0b878; }
+
+  /* title */
+  main { padding: 14px 12px 40px; }
+  h1 { font-size: 24px; margin: 6px 0 16px; }
+
+  /* card */
+  .card { background: url("card-phone.png") center / 100% 100% no-repeat;
+          flex-direction: column; gap: 0; padding: 12% 10% 11%; }
+  .month-bar { font-size: 22px; }
+  .grid { gap: 4px; }
+  .day { border-radius: 8px; font-size: 14px; }
+  .legend { font-size: 12px; gap: 10px; margin-top: 10px; }
+
+  /* a horizontal divider with a sparkle replaces the vertical line */
+  .right { border-left: none; border-top: none; padding-left: 0; padding-top: 26px; margin-top: 12px; position: relative; }
+  .right::before { content: "✦"; position: absolute; top: 0; left: 0; right: 0; text-align: center;
+                   line-height: 16px; font-size: 16px; color: #5a2150;
+                   background: linear-gradient(#5a2150, #5a2150) left center / 40% 2px no-repeat,
+                               linear-gradient(#5a2150, #5a2150) right center / 40% 2px no-repeat; }
+  .right h2 { font-size: 22px; }
+  #slot-title { font-size: 17px; }
+  #slots { gap: 8px; }
+  .slot { padding: 9px 4px; font-size: 16px; border-radius: 12px; }
+  #signup { padding: 11px 36px; font-size: 22px; margin-top: 18px; }
 }
