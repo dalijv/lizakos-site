@@ -11,21 +11,25 @@
     main { padding-top: 40px; }
     #cards { width: min(860px, 100%); display: flex; flex-direction: column; gap: 28px; }
 
-    .note { background: url("announcement-card.png") center / 100% 100% no-repeat;
-            min-height: 300px; padding: 11% 15% 15%;
-            display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
-    .note h2 { margin: 0; font-family: 'Noto Serif Georgian', serif; font-weight: 700; color: #5a1442;
-               font-size: clamp(22px, 4.5vw, 44px); line-height: 1.2; }
-    .divider { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin: 14px 0; color: #d98a3a; }
-    .divider::before, .divider::after { content: ""; width: 28%; height: 1.5px;
-                                        background: linear-gradient(90deg, transparent, #b0603a, transparent); }
-    .note .text { margin: 0; font-family: 'Noto Serif Georgian', serif; color: #2d1220;
-                  font-size: clamp(15px, 2.3vw, 22px); line-height: 1.5; white-space: pre-wrap; }
-    .note small { margin-top: 14px; font-size: clamp(13px, 1.8vw, 16px); color: #6b3a4f; }
+    .note { position: relative; container-type: inline-size;
+            --line: 49%;   /* how far down the card the printed divider sits: nudge this if needed */
+          }
+    .paper { display: block; width: 100%; height: auto; }
 
-    @media (max-width: 700px) {
-      .note { padding: 14% 14% 18%; min-height: 240px; }
-    }
+    /* title sits above the printed divider */
+    .title-zone { position: absolute; left: 22%; right: 22%; top: 11%; bottom: calc(100% - var(--line) + 3%);
+                  display: flex; align-items: center; justify-content: center; text-align: center; }
+    .note h2 { margin: 0; font-family: 'Noto Serif Georgian', serif; font-weight: 700; color: #5a1442;
+               font-size: clamp(18px, 5.2cqw, 48px); line-height: 1.15; overflow-wrap: anywhere; }
+    .note h2.empty { font-size: clamp(16px, 3.6cqw, 32px); }
+
+    /* text + date sit below it */
+    .body-zone { position: absolute; left: 22%; right: 24%; top: calc(var(--line) + 4%); bottom: 13%;
+                 display: flex; flex-direction: column; align-items: center; justify-content: center;
+                 text-align: center; overflow: auto; }
+    .note .text { margin: 0; font-family: 'Noto Serif Georgian', serif; color: #2d1220;
+                  font-size: clamp(13px, 2.5cqw, 24px); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .note small { margin-top: .7em; font-size: clamp(12px, 2cqw, 17px); color: #6b3a4f; }
   </style>
 </head>
 <body>
@@ -48,26 +52,37 @@
     const SUPABASE_KEY = "sb_publishable_kNpOY6qED3c7CX0K6F8F9g_d30lbW5O";
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    function makeCard(title, body, dateText) {
+    function makeCard(title, body, dateText, isEmpty) {
       const card = document.createElement("article");
       card.className = "note";
-      if (title) {
-        const h = document.createElement("h2");
-        h.textContent = title;
-        const divider = document.createElement("div");
-        divider.className = "divider";
-        divider.innerHTML = "<span>✦</span>";
-        card.append(h, divider);
+
+      const img = document.createElement("img");
+      img.className = "paper";
+      img.src = "announcement-card.png";
+      img.alt = "";
+
+      const top = document.createElement("div");
+      top.className = "title-zone";
+      const h = document.createElement("h2");
+      if (isEmpty) h.className = "empty";
+      h.textContent = title;
+      top.appendChild(h);
+
+      const bottom = document.createElement("div");
+      bottom.className = "body-zone";
+      if (body) {
+        const p = document.createElement("p");
+        p.className = "text";
+        p.textContent = body;
+        bottom.appendChild(p);
       }
-      const p = document.createElement("p");
-      p.className = "text";
-      p.textContent = body;
-      card.appendChild(p);
       if (dateText) {
         const small = document.createElement("small");
         small.textContent = dateText;
-        card.appendChild(small);
+        bottom.appendChild(small);
       }
+
+      card.append(img, top, bottom);
       return card;
     }
 
@@ -78,13 +93,13 @@
       box.innerHTML = "";
       if (error) { box.textContent = "Error: " + error.message; return; }
       if (!data.length) {
-        box.appendChild(makeCard("", "ახალი განცხადებები ჯერ არ არის", ""));
+        box.appendChild(makeCard("ახალი განცხადებები ჯერ არ არის", "", "", true));
         return;
       }
       data.forEach(a => {
         const dateText = new Date(a.created_at)
           .toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-        box.appendChild(makeCard(a.title, a.body, dateText));
+        box.appendChild(makeCard(a.title, a.body, dateText, false));
       });
     }
     load();
