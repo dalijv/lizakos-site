@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>განცხადებები</title>
+  <link href="https://fonts.googleapis.com/css2?family=Almendra:wght@400;700&family=Noto+Serif+Georgian:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+  <style>
+    main { padding-top: 40px; }
+    #cards { width: min(860px, 100%); display: flex; flex-direction: column; gap: 28px; }
+
+    .note { background: url("announcement-card.png") center / 100% 100% no-repeat;
+            min-height: 300px; padding: 11% 15% 15%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+    .note h2 { margin: 0; font-family: 'Noto Serif Georgian', serif; font-weight: 700; color: #5a1442;
+               font-size: clamp(22px, 4.5vw, 44px); line-height: 1.2; }
+    .divider { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin: 14px 0; color: #d98a3a; }
+    .divider::before, .divider::after { content: ""; width: 28%; height: 1.5px;
+                                        background: linear-gradient(90deg, transparent, #b0603a, transparent); }
+    .note .text { margin: 0; font-family: 'Noto Serif Georgian', serif; color: #2d1220;
+                  font-size: clamp(15px, 2.3vw, 22px); line-height: 1.5; white-space: pre-wrap; }
+    .note small { margin-top: 14px; font-size: clamp(13px, 1.8vw, 16px); color: #6b3a4f; }
+
+    @media (max-width: 700px) {
+      .note { padding: 14% 14% 18%; min-height: 240px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <img class="cat cat-left" src="cat-orange.png" alt="" onerror="this.style.display='none'">
+    <nav>
+      <a href="index.html">ჩაწერა</a>
+      <span class="spark">✦</span>
+      <a href="announcements.html" class="active">განცხადებები</a>
+    </nav>
+    <img class="cat cat-right" src="cat-black.png" alt="" onerror="this.style.display='none'">
+  </header>
+
+  <main>
+    <div id="cards"></div>
+  </main>
+
+  <script>
+    const SUPABASE_URL = "https://xbpkfskwvyhuaxazcwua.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_kNpOY6qED3c7CX0K6F8F9g_d30lbW5O";
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    function makeCard(title, body, dateText) {
+      const card = document.createElement("article");
+      card.className = "note";
+      if (title) {
+        const h = document.createElement("h2");
+        h.textContent = title;
+        const divider = document.createElement("div");
+        divider.className = "divider";
+        divider.innerHTML = "<span>✦</span>";
+        card.append(h, divider);
+      }
+      const p = document.createElement("p");
+      p.className = "text";
+      p.textContent = body;
+      card.appendChild(p);
+      if (dateText) {
+        const small = document.createElement("small");
+        small.textContent = dateText;
+        card.appendChild(small);
+      }
+      return card;
+    }
+
+    async function load() {
+      const box = document.getElementById("cards");
+      const { data, error } = await db.from("announcements").select("*")
+        .order("created_at", { ascending: false }).limit(3);
+      box.innerHTML = "";
+      if (error) { box.textContent = "Error: " + error.message; return; }
+      if (!data.length) {
+        box.appendChild(makeCard("", "ახალი განცხადებები ჯერ არ არის", ""));
+        return;
+      }
+      data.forEach(a => {
+        const dateText = new Date(a.created_at)
+          .toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+        box.appendChild(makeCard(a.title, a.body, dateText));
+      });
+    }
+    load();
+  </script>
+</body>
+</html>
