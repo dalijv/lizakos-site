@@ -23,7 +23,7 @@ main { padding: 20px 16px 60px; display: flex; flex-direction: column; align-ite
 h1 { font-family: 'Noto Serif Georgian', serif; color: #fde8b0; text-align: center; margin: 10px 0 24px;
      font-size: clamp(26px, 5.5vw, 60px); text-shadow: 0 3px 6px rgba(120, 30, 80, .45); }
 
-.card { width: min(1000px, 100%); background: #fbe8a6 url("card.png") center / 100% 100% no-repeat;
+.card { width: min(1000px, 100%); background: url("card.png") center / 100% 100% no-repeat;
         padding: 6% 7%; display: flex; gap: 5%; }
 .left, .right { flex: 1; min-width: 0; }
 .right { border-left: 2px solid #5a2150; padding-left: 5%; text-align: center; }
